@@ -14,26 +14,19 @@ module.exports = {
       file: "demo.png",
       caption: "Navigate to a line in the current file.",
       timeout: 60000,
-      async run(context) {
-        const { lumine, state, waitFor } = context;
-        {
-          lumine.commands.dispatch(lumine.views.getView(state.editor), "go-to-line:toggle");
-          await waitFor(
-            () => lumine.workspace.getModalPanels().some((p) => p.isVisible()),
-            "action picker",
-          );
-          const input = lumine.workspace
-            .getModalPanels()
-            .find((p) => p.isVisible())
-            .getElement()
-            .querySelector("lumine-text-editor[mini]");
-          if (!input) throw new Error("Missing picker input");
-          input.getModel().setText("12");
-        }
+      async run({ command, state, waitFor }) {
+        command("go-to-line:toggle", state.editor.getElement());
+        const input = () => document.querySelector(".go-to-line lumine-text-editor[mini]");
+        await waitFor(() => input()?.hasFocus(), "line input focus");
+        state.input = input().getModel();
+        state.input.insertText("12");
       },
-      ready(context) {
-        const { lumine } = context;
-        return Boolean(lumine.workspace.getModalPanels().some((panel) => panel.isVisible()));
+      ready({ state }) {
+        return (
+          state.input.getText() === "12" &&
+          state.input.getSelectedText() === "" &&
+          state.editor.getCursorBufferPosition().row === 11
+        );
       },
     },
   ],

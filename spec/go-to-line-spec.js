@@ -65,8 +65,7 @@ describe("GoToLine", () => {
       expect(goToLine.panel.isVisible()).toBeTruthy();
       expect(goToLine.miniEditor.getText()).toBe("");
       expect(goToLine.miniEditor.getPlaceholderText()).toBe("Examples: 12, 12:5, 2:7-4:1");
-      expect(goToLine.inputDialog.getInfoMessage()).toContain("commas");
-      expect(goToLine.inputDialog.getInfoMessage()).not.toContain("Examples:");
+      expect(goToLine.inputDialog.getInfoMessage()).toBeNull();
     });
 
     it("closes the center document from its mini input and dismisses the orphaned prompt", async () => {
