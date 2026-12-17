@@ -113,6 +113,60 @@ describe("Editor Position", () => {
     expect(editorPosition.textContent).toBe("2:3 #2");
   });
 
+  it("shows the live column's clipped position, size and cursor count before release", () => {
+    editor.setText("abcdef\n\na\nab\nabcdef\n");
+    editor.setCursorBufferPosition([0, 0]);
+    const session = editor.beginColumnSelection([0, 2]);
+    session.update([3, 5]);
+    updateDocument();
+    expect(editorPosition.textContent).toBe("4:3 #2");
+    session.update([5, 5]);
+    updateDocument();
+    expect(editorPosition.textContent).toBe("5:6 (1:3) #3");
+    expect(editor.getCursorCount()).toBe(1);
+    session.commit();
+    updateDocument();
+    expect(editorPosition.textContent).toBe("5:6 (1:3) #3");
+  });
+
+  it("preserves upward and leftward direction in custom templates and restores on cancel", () => {
+    lumine.config.set("go-to-line.statusBarTemplate", "Custom");
+    lumine.config.set(
+      "go-to-line.customStatusBarTemplate",
+      "{{ start.row }}:{{ start.col }}-{{ end.row }}:{{ end.col }} #{{ n }}",
+    );
+    editor.setText("abcdef\n\nabcdef\nabcdef");
+    editor.setCursorBufferPosition([2, 0]);
+    const session = editor.beginColumnSelection([3, 5]);
+    session.update([0, 2]);
+    updateDocument();
+    expect(editorPosition.textContent).toBe("1:6-1:3 #3");
+    session.cancel();
+    updateDocument();
+    expect(editorPosition.textContent).toBe("3:1-3:1 #1");
+  });
+
+  it("counts retained cursors after merging overlapping rows", () => {
+    editor.setText("one\ntwo\nthree\nfour");
+    editor.setSelectedBufferRanges([
+      [
+        [0, 0],
+        [0, 2],
+      ],
+      [
+        [3, 0],
+        [3, 0],
+      ],
+    ]);
+    const session = editor.beginColumnSelection([0, 1], { preserve: true });
+    session.update([2, 3]);
+    updateDocument();
+    expect(editorPosition.textContent).toBe("3:4 (1:2) #4");
+    session.commit();
+    updateDocument();
+    expect(editorPosition.textContent).toBe("3:4 (1:2) #4");
+  });
+
   it("renders a custom Liquid template", () => {
     lumine.config.set("go-to-line.statusBarTemplate", "Custom");
     lumine.config.set("go-to-line.customStatusBarTemplate", "{{ lines }} lines, {{ chars }} chars");
