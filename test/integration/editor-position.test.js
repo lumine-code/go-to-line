@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 describe("Editor Position", () => {
@@ -12,13 +14,13 @@ describe("Editor Position", () => {
 
   beforeEach(async () => {
     workspaceElement = lumine.views.getView(lumine.workspace);
-    jasmine.attachToDOM(workspaceElement);
+    globalThis.attachToDOM(workspaceElement);
 
     await lumine.packages.activatePackage("status-bar");
     const pack = await lumine.packages.activatePackage("go-to-line");
     goToLine = pack.mainModule.activate();
 
-    await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.js"));
+    await lumine.workspace.open(path.join(__dirname, "../fixtures", "sample.js"));
     editor = lumine.workspace.getActiveTextEditor();
     statusBar = workspaceElement.querySelector("status-bar");
     editorPosition = positionTile();
@@ -35,14 +37,14 @@ describe("Editor Position", () => {
   });
 
   it("is present as soon as the package consumes the status bar", () => {
-    expect(editorPosition).not.toBeNull();
-    expect(editorPosition.textContent).toBe("1:1");
+    assert.notEqual(editorPosition, null);
+    assert.equal(editorPosition.textContent, "1:1");
   });
 
   it("updates when the cursor moves", () => {
     editor.setCursorBufferPosition([1, 2]);
     updateDocument();
-    expect(editorPosition.textContent).toBe("2:3");
+    assert.equal(editorPosition.textContent, "2:3");
   });
 
   it("shows the cursor and selection size with the default template", () => {
@@ -52,7 +54,7 @@ describe("Editor Position", () => {
       [1, 2],
     ]);
     updateDocument();
-    expect(editorPosition.textContent).toBe("2:3 (2:6)");
+    assert.equal(editorPosition.textContent, "2:3 (2:6)");
   });
 
   it("respects the selection direction", () => {
@@ -65,13 +67,14 @@ describe("Editor Position", () => {
       { reversed: true },
     );
     updateDocument();
-    expect(editorPosition.textContent).toBe("2:3-1:1");
+    assert.equal(editorPosition.textContent, "2:3-1:1");
   });
 
-  it("counts UTF-16 units and mixed line endings without reading selected text", () => {
+  it("counts UTF-16 units and mixed line endings without reading selected text", (t) => {
     editor.setText("A😀\r\nB́\nZ");
     const selection = editor.getLastSelection();
-    const readText = spyOn(selection, "getText").and.callThrough();
+    const originalGetText = selection.getText;
+    const readText = t.mock.method(selection, "getText");
     for (const reversed of [false, true]) {
       editor.setSelectedBufferRange(
         [
@@ -82,27 +85,33 @@ describe("Editor Position", () => {
       );
       // A small Linux PRIMARY gesture may read text while changing the range.
       // The position tile's later document update must use metadata only.
-      readText.and.throwError("Selection materialization is forbidden");
+      readText.mock.mockImplementation(() => {
+        throw new Error("Selection materialization is forbidden");
+      });
       updateDocument();
-      expect(editorPosition.textContent).toBe(`${reversed ? "1:2" : "3:2"} (3:8)`);
-      readText.and.callThrough();
+      assert.equal(editorPosition.textContent, `${reversed ? "1:2" : "3:2"} (3:8)`);
+      readText.mock.mockImplementation(originalGetText);
     }
     editor.setCursorBufferPosition([0, 1]);
-    readText.and.throwError("Selection materialization is forbidden");
+    readText.mock.mockImplementation(() => {
+      throw new Error("Selection materialization is forbidden");
+    });
     updateDocument();
-    expect(editorPosition.textContent).toBe("1:2");
+    assert.equal(editorPosition.textContent, "1:2");
   });
 
-  it("displays a selection count above the single-string limit using offset metadata", () => {
+  it("displays a selection count above the single-string limit using offset metadata", (t) => {
     editor.setText("a\nb");
     editor.selectAll();
     const buffer = editor.getBuffer();
-    spyOn(editor.getLastSelection(), "getText").and.throwError("Selection exceeds string limit");
-    spyOn(buffer, "characterIndexForPosition").and.callFake((point) =>
+    t.mock.method(editor.getLastSelection(), "getText", () => {
+      throw new Error("Selection exceeds string limit");
+    });
+    t.mock.method(buffer, "characterIndexForPosition", (point) =>
       point.row === 0 ? 0 : 537602502,
     );
     updateDocument();
-    expect(editorPosition.textContent).toBe("2:2 (2:537602502)");
+    assert.equal(editorPosition.textContent, "2:2 (2:537602502)");
   });
 
   it("shows the number of cursors", () => {
@@ -110,7 +119,7 @@ describe("Editor Position", () => {
     editor.setCursorBufferPosition([0, 0]);
     editor.addCursorAtBufferPosition([1, 2]);
     updateDocument();
-    expect(editorPosition.textContent).toBe("2:3 #2");
+    assert.equal(editorPosition.textContent, "2:3 #2");
   });
 
   it("shows the live column's clipped position, size and cursor count before release", () => {
@@ -119,14 +128,14 @@ describe("Editor Position", () => {
     const session = editor.beginColumnSelection([0, 2]);
     session.update([3, 5]);
     updateDocument();
-    expect(editorPosition.textContent).toBe("4:3 #2");
+    assert.equal(editorPosition.textContent, "4:3 #2");
     session.update([5, 5]);
     updateDocument();
-    expect(editorPosition.textContent).toBe("5:6 (1:3) #3");
-    expect(editor.getCursorCount()).toBe(1);
+    assert.equal(editorPosition.textContent, "5:6 (1:3) #3");
+    assert.equal(editor.getCursorCount(), 1);
     session.commit();
     updateDocument();
-    expect(editorPosition.textContent).toBe("5:6 (1:3) #3");
+    assert.equal(editorPosition.textContent, "5:6 (1:3) #3");
   });
 
   it("preserves upward and leftward direction in custom templates and restores on cancel", () => {
@@ -140,10 +149,10 @@ describe("Editor Position", () => {
     const session = editor.beginColumnSelection([3, 5]);
     session.update([0, 2]);
     updateDocument();
-    expect(editorPosition.textContent).toBe("1:6-1:3 #3");
+    assert.equal(editorPosition.textContent, "1:6-1:3 #3");
     session.cancel();
     updateDocument();
-    expect(editorPosition.textContent).toBe("3:1-3:1 #1");
+    assert.equal(editorPosition.textContent, "3:1-3:1 #1");
   });
 
   it("counts retained cursors after merging overlapping rows", () => {
@@ -161,10 +170,10 @@ describe("Editor Position", () => {
     const session = editor.beginColumnSelection([0, 1], { preserve: true });
     session.update([2, 3]);
     updateDocument();
-    expect(editorPosition.textContent).toBe("3:4 (1:2) #4");
+    assert.equal(editorPosition.textContent, "3:4 (1:2) #4");
     session.commit();
     updateDocument();
-    expect(editorPosition.textContent).toBe("3:4 (1:2) #4");
+    assert.equal(editorPosition.textContent, "3:4 (1:2) #4");
   });
 
   it("renders a custom Liquid template", () => {
@@ -176,7 +185,7 @@ describe("Editor Position", () => {
       [1, 2],
     ]);
     updateDocument();
-    expect(editorPosition.textContent).toBe("2 lines, 6 chars");
+    assert.equal(editorPosition.textContent, "2 lines, 6 chars");
   });
 
   it("hides when a custom template renders empty", () => {
@@ -184,7 +193,8 @@ describe("Editor Position", () => {
     lumine.config.set("go-to-line.customStatusBarTemplate", "{% if chars %}{{ chars }}{% endif %}");
     editor.setCursorBufferPosition([0, 0]);
     updateDocument();
-    expect(editorPosition).toBeHidden();
+    assert.ok(editorPosition.offsetWidth === 0);
+    assert.ok(editorPosition.offsetHeight === 0);
   });
 
   it("hides when the active pane item is not a text editor", () => {
@@ -192,33 +202,35 @@ describe("Editor Position", () => {
     item.canCopy = () => false;
     lumine.workspace.getActivePane().activateItem(item);
     updateDocument();
-    expect(editorPosition).toBeHidden();
+    assert.ok(editorPosition.offsetWidth === 0);
+    assert.ok(editorPosition.offsetHeight === 0);
   });
 
   it("can be removed and restored without changing its status bar slot", () => {
     lumine.config.set("go-to-line.showInStatusBar", false);
-    expect(positionTile()).toBeNull();
+    assert.equal(positionTile(), null);
 
     lumine.config.set("go-to-line.showInStatusBar", true);
     editorPosition = positionTile();
     updateDocument();
-    expect(editorPosition).not.toBeNull();
-    expect(
+    assert.notEqual(editorPosition, null);
+    assert.equal(
       statusBar
         .getLeftTiles()
         .find((tile) => tile.getItem() === editorPosition)
         .getPriority(),
-    ).toBe(510);
+      510,
+    );
   });
 
   it("opens Go to Line when clicked", () => {
-    expect(goToLine.panel.isVisible()).toBe(false);
+    assert.equal(goToLine.panel.isVisible(), false);
     editorPosition.click();
-    expect(goToLine.panel.isVisible()).toBe(true);
+    assert.equal(goToLine.panel.isVisible(), true);
   });
 
   it("removes the tile when the package is deactivated", async () => {
     await lumine.packages.deactivatePackage("go-to-line");
-    expect(positionTile()).toBeNull();
+    assert.equal(positionTile(), null);
   });
 });

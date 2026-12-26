@@ -1,3 +1,5 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("go-to-line full-scan status service lifetime", () => {
   let main, hub, consumer, bars, providers, StatusBarView;
   const serviceFor = (bar) => ({
@@ -15,7 +17,7 @@ describe("go-to-line full-scan status service lifetime", () => {
       tile.getItem().matches?.(".editor-position"),
     );
   beforeEach(async () => {
-    jasmine.attachToDOM(lumine.views.getView(lumine.workspace));
+    globalThis.attachToDOM(lumine.views.getView(lumine.workspace));
     await lumine.packages.activatePackage("status-bar");
     main = (await lumine.packages.activatePackage("go-to-line")).mainModule;
     StatusBarView = lumine.packages.getActivePackage("status-bar").mainModule.statusBar.constructor;
@@ -38,7 +40,7 @@ describe("go-to-line full-scan status service lifetime", () => {
     if (!bar) {
       bar = new StatusBarView();
       bars.push(bar);
-      jasmine.attachToDOM(bar.element);
+      globalThis.attachToDOM(bar.element);
     }
     const provider = hub.provide("status-bar", "2.0.0", serviceFor(bar));
     providers.push(provider);
@@ -48,19 +50,19 @@ describe("go-to-line full-scan status service lifetime", () => {
     const first = provide(),
       second = provide(first.bar);
     await Promise.resolve();
-    expect(tiles(first.bar).length).toBe(1);
+    assert.equal(tiles(first.bar).length, 1);
     first.provider.dispose();
-    expect(tiles(first.bar).length).toBe(1);
+    assert.equal(tiles(first.bar).length, 1);
     second.provider.dispose();
-    expect(tiles(first.bar).length).toBe(0);
+    assert.ok(tiles(first.bar).length === 0);
   });
   it("retires every manually connected provider on package deactivation", async () => {
     const first = provide(),
       second = provide();
     await Promise.resolve();
     await lumine.packages.deactivatePackage("go-to-line");
-    expect(tiles(first.bar).length).toBe(0);
-    expect(tiles(second.bar).length).toBe(0);
+    assert.ok(tiles(first.bar).length === 0);
+    assert.ok(tiles(second.bar).length === 0);
   });
   it("keeps a later activation's exact same-payload tile alive when the old provider is withdrawn", async () => {
     const old = provide();
@@ -70,17 +72,17 @@ describe("go-to-line full-scan status service lifetime", () => {
     const current = provide(old.bar);
     await Promise.resolve();
     old.provider.dispose();
-    expect(tiles(current.bar).length).toBe(1);
+    assert.equal(tiles(current.bar).length, 1);
     current.provider.dispose();
-    expect(tiles(current.bar).length).toBe(0);
+    assert.ok(tiles(current.bar).length === 0);
   });
 
-  it("cleans staged position views when tile creation reenters package deactivation", async () => {
+  it("cleans staged position views when tile creation reenters package deactivation", async (t) => {
     const bar = new StatusBarView();
     bars.push(bar);
     const add = bar.addLeftTile.bind(bar);
     let staged;
-    spyOn(bar, "addLeftTile").and.callFake((options) => {
+    t.mock.method(bar, "addLeftTile", (options) => {
       staged = options.item;
       const tile = add(options);
       main.deactivate();
@@ -88,8 +90,8 @@ describe("go-to-line full-scan status service lifetime", () => {
     });
     const lease = main.consumeStatusBar(serviceFor(bar));
     await Promise.resolve();
-    expect(tiles(bar).length).toBe(0);
-    expect(lumine.tooltips.findTooltips(staged)).toEqual([]);
+    assert.ok(tiles(bar).length === 0);
+    assert.deepEqual(lumine.tooltips.findTooltips(staged), []);
     lease.dispose();
   });
 
@@ -98,22 +100,22 @@ describe("go-to-line full-scan status service lifetime", () => {
       second = provide();
     await Promise.resolve();
     lumine.config.set("go-to-line.showInStatusBar", false);
-    expect(tiles(first.bar).length).toBe(0);
-    expect(tiles(second.bar).length).toBe(0);
+    assert.ok(tiles(first.bar).length === 0);
+    assert.ok(tiles(second.bar).length === 0);
     lumine.config.set("go-to-line.showInStatusBar", true);
-    expect(tiles(first.bar).length).toBe(1);
-    expect(tiles(second.bar).length).toBe(1);
+    assert.equal(tiles(first.bar).length, 1);
+    assert.equal(tiles(second.bar).length, 1);
     lumine.config.unset("go-to-line.showInStatusBar");
   });
 
-  it("does not destroy a replacement prompt created while an old tile is disposed", async () => {
+  it("does not destroy a replacement prompt created while an old tile is disposed", async (t) => {
     const oldHost = main.activate().inputDialogHost;
     const entry = provide();
     await Promise.resolve();
     const tile = tiles(entry.bar)[0],
       destroy = tile.destroy.bind(tile);
     let currentHost, currentLease;
-    spyOn(tile, "destroy").and.callFake(() => {
+    t.mock.method(tile, "destroy", () => {
       const current = main.activate();
       current.open();
       currentHost = current.inputDialogHost;
@@ -122,19 +124,19 @@ describe("go-to-line full-scan status service lifetime", () => {
     });
     main.deactivate();
     await Promise.resolve();
-    expect(currentHost).not.toBe(oldHost);
-    expect(currentHost.isVisible()).toBe(true);
-    expect(tiles(entry.bar).length).toBe(1);
+    assert.notEqual(currentHost, oldHost);
+    assert.equal(currentHost.isVisible(), true);
+    assert.equal(tiles(entry.bar).length, 1);
     currentLease.dispose();
   });
 
   for (const restore of [false, true]) {
-    it(`does not publish an obsolete tile when creation changes visibility with restore=${restore}`, async () => {
+    it(`does not publish an obsolete tile when creation changes visibility with restore=${restore}`, async (t) => {
       const bar = new StatusBarView();
       bars.push(bar);
       const add = bar.addLeftTile.bind(bar);
       let changed = false;
-      spyOn(bar, "addLeftTile").and.callFake((options) => {
+      t.mock.method(bar, "addLeftTile", (options) => {
         const tile = add(options);
         if (!changed) {
           changed = true;
@@ -145,9 +147,9 @@ describe("go-to-line full-scan status service lifetime", () => {
       });
       const lease = main.consumeStatusBar(serviceFor(bar));
       await Promise.resolve();
-      expect(tiles(bar).length).toBe(restore ? 1 : 0);
+      assert.equal(tiles(bar).length, restore ? 1 : 0);
       lease.dispose();
-      expect(tiles(bar).length).toBe(0);
+      assert.ok(tiles(bar).length === 0);
       lumine.config.unset("go-to-line.showInStatusBar");
     });
   }

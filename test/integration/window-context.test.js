@@ -1,7 +1,8 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("go-to-line window contexts", () => {
   beforeEach(async () => {
-    jasmine.useRealClock();
-    jasmine.attachToDOM(lumine.workspace.getElement());
+    globalThis.attachToDOM(lumine.workspace.getElement());
     await lumine.packages.activatePackage("status-bar");
     await lumine.packages.activatePackage("go-to-line");
   });
@@ -21,15 +22,15 @@ describe("go-to-line window contexts", () => {
     await conditionPromise(
       () => extra.getElement().querySelector(".editor-position")?.textContent === "3:3",
     );
-    expect(main.getElement().querySelector(".editor-position").textContent).toBe("2:2");
+    assert.equal(main.getElement().querySelector(".editor-position").textContent, "2:2");
     extra.getElement().querySelector(".editor-position").click();
     await conditionPromise(() => extra.getElement().querySelector(".go-to-line"));
     const query = extra.getElement().querySelector(".go-to-line lumine-text-editor").getModel();
     query.setText("1:2");
-    expect(copy.getCursorBufferPosition().toArray()).toEqual([0, 1]);
-    expect(editor.getCursorBufferPosition().toArray()).toEqual([1, 1]);
+    assert.deepEqual(copy.getCursorBufferPosition().toArray(), [0, 1]);
+    assert.deepEqual(editor.getCursorBufferPosition().toArray(), [1, 1]);
     lumine.commands.dispatch(editor.getElement(), "go-to-line:toggle");
     await conditionPromise(() => main.getElement().querySelector(".go-to-line"));
-    expect(extra.getElement().querySelector(".go-to-line")).not.toBeNull();
+    assert.notEqual(extra.getElement().querySelector(".go-to-line"), null);
   });
 });
