@@ -29,10 +29,7 @@ describe("go-to-line status action menu", () => {
     lumine.contextMenu.templateForElement(element);
     assert.equal(dispatch.mock.callCount(), 0);
     element.click();
-    assert.deepEqual(
-      dispatch.mock.calls.map((call) => call.arguments),
-      [[editor.getElement(), "go-to-line:toggle"]],
-    );
+    assert.deepEqual(globalThis.callArgs(dispatch), [[editor.getElement(), "go-to-line:toggle"]]);
   });
 
   it("retires the tile click handler and its menu on deactivation", async (t) => {

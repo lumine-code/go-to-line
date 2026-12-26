@@ -193,8 +193,8 @@ describe("Editor Position", () => {
     lumine.config.set("go-to-line.customStatusBarTemplate", "{% if chars %}{{ chars }}{% endif %}");
     editor.setCursorBufferPosition([0, 0]);
     updateDocument();
-    assert.ok(editorPosition.offsetWidth === 0);
-    assert.ok(editorPosition.offsetHeight === 0);
+    assert.equal(editorPosition.offsetWidth, 0);
+    assert.equal(editorPosition.offsetHeight, 0);
   });
 
   it("hides when the active pane item is not a text editor", () => {
@@ -202,8 +202,8 @@ describe("Editor Position", () => {
     item.canCopy = () => false;
     lumine.workspace.getActivePane().activateItem(item);
     updateDocument();
-    assert.ok(editorPosition.offsetWidth === 0);
-    assert.ok(editorPosition.offsetHeight === 0);
+    assert.equal(editorPosition.offsetWidth, 0);
+    assert.equal(editorPosition.offsetHeight, 0);
   });
 
   it("can be removed and restored without changing its status bar slot", () => {

@@ -103,8 +103,9 @@ describe("Go To Line command editor ownership", () => {
         lumine.keymaps.findKeyBindings({ target: first.getElement(), command: "go-to-line:toggle" })
           .length > 0,
       );
-      assert.ok(
-        lumine.keymaps.findKeyBindings({ target: tree, command: "go-to-line:toggle" }).length === 0,
+      assert.equal(
+        lumine.keymaps.findKeyBindings({ target: tree, command: "go-to-line:toggle" }).length,
+        0,
       );
     } finally {
       keys.dispose();

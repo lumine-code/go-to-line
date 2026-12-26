@@ -54,15 +54,15 @@ describe("go-to-line full-scan status service lifetime", () => {
     first.provider.dispose();
     assert.equal(tiles(first.bar).length, 1);
     second.provider.dispose();
-    assert.ok(tiles(first.bar).length === 0);
+    assert.equal(tiles(first.bar).length, 0);
   });
   it("retires every manually connected provider on package deactivation", async () => {
     const first = provide(),
       second = provide();
     await Promise.resolve();
     await lumine.packages.deactivatePackage("go-to-line");
-    assert.ok(tiles(first.bar).length === 0);
-    assert.ok(tiles(second.bar).length === 0);
+    assert.equal(tiles(first.bar).length, 0);
+    assert.equal(tiles(second.bar).length, 0);
   });
   it("keeps a later activation's exact same-payload tile alive when the old provider is withdrawn", async () => {
     const old = provide();
@@ -74,7 +74,7 @@ describe("go-to-line full-scan status service lifetime", () => {
     old.provider.dispose();
     assert.equal(tiles(current.bar).length, 1);
     current.provider.dispose();
-    assert.ok(tiles(current.bar).length === 0);
+    assert.equal(tiles(current.bar).length, 0);
   });
 
   it("cleans staged position views when tile creation reenters package deactivation", async (t) => {
@@ -90,7 +90,7 @@ describe("go-to-line full-scan status service lifetime", () => {
     });
     const lease = main.consumeStatusBar(serviceFor(bar));
     await Promise.resolve();
-    assert.ok(tiles(bar).length === 0);
+    assert.equal(tiles(bar).length, 0);
     assert.deepEqual(lumine.tooltips.findTooltips(staged), []);
     lease.dispose();
   });
@@ -100,8 +100,8 @@ describe("go-to-line full-scan status service lifetime", () => {
       second = provide();
     await Promise.resolve();
     lumine.config.set("go-to-line.showInStatusBar", false);
-    assert.ok(tiles(first.bar).length === 0);
-    assert.ok(tiles(second.bar).length === 0);
+    assert.equal(tiles(first.bar).length, 0);
+    assert.equal(tiles(second.bar).length, 0);
     lumine.config.set("go-to-line.showInStatusBar", true);
     assert.equal(tiles(first.bar).length, 1);
     assert.equal(tiles(second.bar).length, 1);
@@ -149,7 +149,7 @@ describe("go-to-line full-scan status service lifetime", () => {
       await Promise.resolve();
       assert.equal(tiles(bar).length, restore ? 1 : 0);
       lease.dispose();
-      assert.ok(tiles(bar).length === 0);
+      assert.equal(tiles(bar).length, 0);
       lumine.config.unset("go-to-line.showInStatusBar");
     });
   }
